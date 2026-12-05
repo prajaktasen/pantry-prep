@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="PantryPrep">
+  <style>
+    .frame { stroke: #2f7d4f }
+    .leaf { fill: #3f9a5c }
+    @media (prefers-color-scheme: dark) { .frame { stroke: #5fbf86 } .leaf { fill: #5fbf86 } }
+  </style>
+  <!-- viewfinder corners -->
+  <g class="frame" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M3 10V6a3 3 0 0 1 3-3h4"/>
+    <path d="M22 3h4a3 3 0 0 1 3 3v4"/>
+    <path d="M29 22v4a3 3 0 0 1-3 3h-4"/>
+    <path d="M10 29H6a3 3 0 0 1-3-3v-4"/>
+  </g>
+  <!-- tomato -->
+  <path fill="#e5432f" d="M16 10.2c5 0 8.9 2.9 8.9 7.3 0 4.6-4 7.9-8.9 7.9s-8.9-3.3-8.9-7.9c0-4.4 3.9-7.3 8.9-7.3z"/>
+  <path fill="#c2301f" d="M16 25.4c4.9 0 8.9-3.3 8.9-7.9 0-.6-.1-1.2-.2-1.7-.6 4-4.2 7-8.7 7s-8.1-3-8.7-7c-.1.5-.2 1.1-.2 1.7 0 4.6 4 7.9 8.9 7.9z"/>
+  <ellipse cx="11.6" cy="15.2" rx="1.6" ry="1" fill="#fff" opacity=".45" transform="rotate(-30 11.6 15.2)"/>
+  <path class="leaf" d="M16 12.6c-1.3.9-3.4 1.2-5.1.6 1-1.2 2.4-1.9 3.6-2-1-.8-1.4-1.8-1.3-2.9 1.2.3 2.2 1 2.8 2 .6-1 1.6-1.7 2.8-2 .1 1.1-.3 2.1-1.3 2.9 1.2.1 2.6.8 3.6 2-1.7.6-3.8.3-5.1-.6z"/>
+  <path class="leaf" d="M15.4 9.8c-.1-1.4.2-2.6 1-3.6l1 .7c-.6.7-.8 1.7-.8 2.9z"/>
+</svg>

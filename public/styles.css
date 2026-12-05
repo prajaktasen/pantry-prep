@@ -1,0 +1,536 @@
+:root {
+  --bg: #fafaf7;
+  --fg: #1d2420;
+  --mut: #66706a;
+  --card: #fff;
+  --bd: #d9ddd6;
+  --ac: #2f7d4f;
+  --acf: #fff;
+  --warn: #b4531a;
+  --sel: #e8f3ec;
+  box-sizing: border-box;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px)
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #141815;
+    --fg: #e8ece9;
+    --mut: #9aa59e;
+    --card: #1d231f;
+    --bd: #333c36;
+    --ac: #5fbf86;
+    --acf: #0e1a12;
+    --warn: #e89a62;
+    --sel: #243229;
+    color-scheme: dark
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #141815;
+  --fg: #e8ece9;
+  --mut: #9aa59e;
+  --card: #1d231f;
+  --bd: #333c36;
+  --ac: #5fbf86;
+  --acf: #0e1a12;
+  --warn: #e89a62;
+  --sel: #243229;
+  color-scheme: dark
+}
+html {
+  scroll-padding-top: env(safe-area-inset-top, 0px)
+}
+* {
+  box-sizing: border-box
+}
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif
+}
+header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 24px;
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--bd);
+  background: var(--card)
+}
+.logo {
+  font-weight: 700;
+  font-size: 20px;
+  display: flex;
+  align-items: center;
+  gap: 8px
+}
+.logo img {
+  display: block
+}
+nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px
+}
+nav button {
+  background: none;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  color: var(--mut);
+  padding: 6px 10px;
+  font: inherit;
+  cursor: pointer
+}
+nav button.on {
+  color: var(--fg);
+  border-color: var(--ac);
+  font-weight: 600
+}
+main {
+  max-width: 1000px;
+  margin: 0 auto;
+  padding: 20px
+}
+h2 {
+  margin: 0 0 4px;
+  font-size: 22px
+}
+h3 {
+  margin: 0 0 8px;
+  font-size: 16px
+}
+.sub {
+  color: var(--mut);
+  font-size: 14px;
+  margin: 0 0 14px
+}
+.grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px
+}
+@media (max-width: 720px) {
+  .grid {
+    grid-template-columns: 1fr
+  }
+}
+.card {
+  background: var(--card);
+  border: 1px solid var(--bd);
+  border-radius: 10px;
+  padding: 14px
+}
+button, .btn, select, input[type=text], input[type=email], input[type=password] {
+  font: inherit;
+  color: var(--fg)
+}
+.btn, button.b {
+  background: var(--card);
+  border: 1px solid var(--fg);
+  border-radius: 8px;
+  padding: 8px 14px;
+  cursor: pointer;
+  display: inline-block
+}
+.pri, button.b.pri, .btn.pri {
+  background: var(--ac);
+  border-color: var(--ac);
+  color: var(--acf);
+  font-weight: 600
+}
+button:disabled {
+  opacity: .5;
+  cursor: not-allowed
+}
+input[type=text], input[type=email], input[type=password], select {
+  background: var(--card);
+  border: 1px solid var(--bd);
+  border-radius: 8px;
+  padding: 8px 10px;
+  min-width: 0
+}
+.row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap
+}
+.row > input[type=text] {
+  flex: 1
+}
+.item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 4px;
+  border-bottom: 1px solid var(--bd)
+}
+.item:last-child {
+  border: 0
+}
+.item .n {
+  flex: 1
+}
+.item small {
+  color: var(--mut)
+}
+.item.sel {
+  background: var(--sel)
+}
+.ic {
+  background: none;
+  border: 1px solid var(--bd);
+  border-radius: 6px;
+  padding: 2px 8px;
+  cursor: pointer
+}
+.chips {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 6px 0 12px
+}
+.chip {
+  border: 1px solid var(--bd);
+  border-radius: 99px;
+  padding: 2px 12px;
+  font-size: 14px;
+  background: var(--card);
+  color: var(--fg);
+  cursor: default
+}
+button.chip {
+  cursor: pointer
+}
+.prev {
+  position: relative;
+  border: 1px dashed var(--bd);
+  border-radius: 10px;
+  min-height: 200px;
+  display: grid;
+  place-items: center;
+  color: var(--mut);
+  overflow: hidden;
+  margin: 12px 0
+}
+.prev img {
+  width: 100%;
+  display: block
+}
+.bar {
+  padding: 10px 14px;
+  border-radius: 8px;
+  margin-bottom: 14px;
+  background: var(--sel);
+  border: 1px solid var(--ac)
+}
+.bar.err {
+  border-color: var(--warn);
+  background: var(--card);
+  color: var(--warn)
+}
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 14px;
+  margin-top: 14px
+}
+.empty {
+  text-align: center;
+  color: var(--mut);
+  padding: 28px 10px
+}
+.low {
+  color: var(--warn);
+  font-size: 12px
+}
+.plan {
+  display: grid;
+  grid-template-columns: 64px repeat(7, minmax(92px, 1fr));
+  gap: 6px;
+  min-width: 760px
+}
+.slot {
+  min-height: 62px;
+  border: 1px dashed var(--bd);
+  border-radius: 8px;
+  padding: 4px 6px;
+  font-size: 13px;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+  color: var(--fg)
+}
+.slot.f {
+  border-style: solid;
+  background: var(--card)
+}
+.slot.rv {
+  border-color: var(--warn)
+}
+.wrap {
+  overflow-x: auto
+}
+.rc img {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: 6px;
+  margin-bottom: 8px;
+  display: block
+}
+img.hero {
+  width: 100%;
+  max-width: 480px;
+  border-radius: 8px;
+  display: block;
+  margin: 4px 0 12px
+}
+.card a {
+  color: var(--ac)
+}
+.who {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  color: var(--mut)
+}
+.auth {
+  max-width: 400px;
+  margin: 32px auto;
+  padding: 24px
+}
+.auth label, .form label {
+  display: block;
+  font-size: 14px;
+  color: var(--mut);
+  margin: 10px 0
+}
+.auth label input, .form label input {
+  display: block;
+  width: 100%;
+  margin-top: 4px
+}
+.auth .google {
+  width: 100%
+}
+.or {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--mut);
+  font-size: 13px;
+  margin: 14px 0
+}
+.or::before, .or::after {
+  content: '';
+  flex: 1;
+  border-top: 1px solid var(--bd)
+}
+.auth-links {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+  font-size: 14px;
+  color: var(--mut)
+}
+button.link {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--ac);
+  font: inherit;
+  cursor: pointer;
+  text-decoration: underline
+}
+.spin {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--bd);
+  border-top-color: var(--ac);
+  border-radius: 50%;
+  animation: s .8s linear infinite;
+  vertical-align: -2px;
+  margin-right: 6px
+}
+@keyframes s {
+  to {
+    transform: rotate(360deg)
+  }
+}
+/* Account menu in the header: opens on hover, keyboard focus, or tap */
+.menu {
+  position: relative
+}
+.menu-btn {
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  padding: 6px 10px;
+  font: inherit;
+  color: var(--fg);
+  cursor: pointer
+}
+.menu-btn:hover, .menu.open .menu-btn {
+  border-color: var(--bd);
+  background: var(--card)
+}
+.menu-list {
+  display: none;
+  position: absolute;
+  right: 0;
+  top: 100%;
+  padding-top: 6px; /* invisible bridge so the menu stays open while the pointer moves onto it */
+  z-index: 10;
+  min-width: 170px
+}
+.menu-list > div {
+  background: var(--card);
+  border: 1px solid var(--bd);
+  border-radius: 10px;
+  padding: 6px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, .15)
+}
+.menu:hover .menu-list, .menu:focus-within .menu-list, .menu.open .menu-list {
+  display: block
+}
+.menu.shut .menu-list {
+  display: none
+}
+.menu-list button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  background: none;
+  border: 0;
+  border-radius: 6px;
+  padding: 8px 10px;
+  font: inherit;
+  color: var(--fg);
+  cursor: pointer
+}
+.menu-list button:hover, .menu-list button:focus-visible {
+  background: var(--sel)
+}
+/* Settings */
+.settings {
+  display: grid;
+  gap: 14px;
+  max-width: 560px
+}
+.settings h3 {
+  margin-top: 0
+}
+.card.danger {
+  border-color: var(--warn)
+}
+button.b.danger {
+  background: var(--warn);
+  border-color: var(--warn);
+  color: var(--acf)
+}
+/* Scan: choosing the device and sending a photo from the phone */
+.device {
+  display: flex;
+  gap: 6px
+}
+.chip.on {
+  background: var(--sel);
+  border-color: var(--ac);
+  color: var(--fg);
+  font-weight: 600
+}
+.pick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 12px
+}
+.pick > * {
+  flex: 1 1 180px;
+  text-align: center
+}
+.pick.big > * {
+  padding: 22px;
+  font-size: 18px
+}
+.pick .off {
+  opacity: .5;
+  pointer-events: none
+}
+.qrcard {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  align-items: center;
+  margin-bottom: 12px
+}
+.qrcard ol {
+  margin: 8px 0;
+  padding-left: 20px
+}
+.qr {
+  width: 180px;
+  flex: none;
+  background: #fff; /* QR codes need a light background to scan, also in dark mode */
+  border-radius: 8px;
+  line-height: 0
+}
+.qr svg {
+  width: 100%;
+  height: auto
+}
+.phone-page {
+  max-width: 520px
+}
+/* Weekly plan: moving meals */
+.slot.f[draggable="true"] {
+  cursor: grab
+}
+.slot.moving {
+  outline: 2px solid var(--ac);
+  opacity: .6
+}
+.slot.target {
+  border: 1px dashed var(--ac);
+  color: var(--ac)
+}
+.slot.target b {
+  color: var(--fg)
+}
+.slot.target:hover, .slot.drop-over {
+  background: var(--sel);
+  border-style: solid;
+  border-color: var(--ac)
+}
+/* Short labels on hover (and keyboard focus) for icon buttons */
+[data-tip] {
+  position: relative
+}
+[data-tip]:hover::after, [data-tip]:focus-visible::after {
+  content: attr(data-tip);
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 0;
+  background: var(--fg);
+  color: var(--bg);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.3;
+  padding: 4px 8px;
+  border-radius: 6px;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 20
+}
+[data-tip].tip-end:hover::after, [data-tip].tip-end:focus-visible::after {
+  left: auto;
+  right: 0
+}
