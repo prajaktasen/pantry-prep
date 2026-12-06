@@ -122,7 +122,7 @@ h3 {
   border-radius: 10px;
   padding: 14px
 }
-button, .btn, select, input[type=text], input[type=email], input[type=password] {
+button, .btn, select, input[type=text], input[type=email], input[type=password], input[type=number] {
   font: inherit;
   color: var(--fg)
 }
@@ -144,7 +144,7 @@ button:disabled {
   opacity: .5;
   cursor: not-allowed
 }
-input[type=text], input[type=email], input[type=password], select {
+input[type=text], input[type=email], input[type=password], input[type=number], select {
   background: var(--card);
   border: 1px solid var(--bd);
   border-radius: 8px;
@@ -248,9 +248,9 @@ button.chip {
 }
 .plan {
   display: grid;
-  grid-template-columns: 64px repeat(7, minmax(92px, 1fr));
+  grid-template-columns: 84px repeat(7, minmax(92px, 1fr));
   gap: 6px;
-  min-width: 760px
+  min-width: 780px
 }
 .slot {
   min-height: 62px;
@@ -533,4 +533,81 @@ button.b.danger {
 [data-tip].tip-end:hover::after, [data-tip].tip-end:focus-visible::after {
   left: auto;
   right: 0
+}
+.diets {
+  padding: 12px 14px;
+  margin: 10px 0 12px
+}
+.diet {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px
+}
+.diet > .sub {
+  width: 52px;
+  margin: 0
+}
+.chip.add {
+  font-weight: 700;
+  min-width: 32px
+}
+.diet-add {
+  display: flex;
+  gap: 6px;
+  align-items: center
+}
+.diet-add input {
+  width: 170px;
+  padding: 3px 10px
+}
+.diet-add .b {
+  padding: 3px 10px
+}
+.setup {
+  max-width: 520px;
+  margin: 24px auto
+}
+fieldset.meals {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 8px
+}
+fieldset.meals legend {
+  margin-bottom: 8px;
+  font-size: 14px;
+  color: var(--mut)
+}
+.form .choice {
+  display: flex;
+  margin: 0;
+  color: var(--fg);
+  gap: 10px;
+  align-items: center;
+  border: 1px solid var(--bd);
+  border-radius: 10px;
+  padding: 10px 12px;
+  cursor: pointer
+}
+.form .choice input {
+  display: inline;
+  width: auto;
+  margin: 0
+}
+.choice:has(input:checked) {
+  border-color: var(--ac);
+  background: var(--sel)
+}
+.choice span {
+  display: flex;
+  flex-direction: column
+}
+.choice small {
+  color: var(--mut)
+}
+.bar.portion {
+  margin: 10px 0 4px
 }

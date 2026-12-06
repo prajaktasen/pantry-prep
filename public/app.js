@@ -43,7 +43,7 @@ const fmt = (d, o) => d.toLocaleDateString('en-US', o);
 const fresh = () => ({
   phase: 'boot', user: null, bootErr: null, menuShut: false, busy: false, device: localStorage.getItem('pp-device'), handoff: null, auth: {mode: 'signin', email: '', name: '', busy: false, err: null, info: null},
   tab: 'scan', pantry: [], draft: [], sel: new Set(), file: null, imgUrl: null, det: null, editing: null, loading: false, msg: null, err: null,
-  maxTime: '', results: null, openId: null, opening: null, plans: {}, planDraft: {}, week: mondayOf(new Date()), placing: null, moving: null, picker: null, prompt: null,
+  maxTime: '', diets: [], avoid: [], people: null, meals: null, adding: null, addErr: null, results: null, openId: null, opening: null, plans: {}, planDraft: {}, week: mondayOf(new Date()), placing: null, moving: null, picker: null, prompt: null,
   recipes: {} // recipe id -> details for recipes you've opened; meal plans refer to these
 });
 const S = fresh();
@@ -58,7 +58,7 @@ let saving = Promise.resolve(); // the latest save, so sign-out can wait for it
 let notice = ''; // message for the sign-in page, e.g. after deleting an account
 const userDoc = () => FB.doc(FB.db, 'users', S.user.uid);
 const recipeDoc = id => FB.doc(userDoc(), 'recipes', String(id));
-const userData = () => ({pantry: S.pantry, plans: S.plans, email: S.user.email, name: S.user.name, updatedAt: FB.serverTimestamp()});
+const userData = () => ({pantry: S.pantry, plans: S.plans, diets: S.diets, avoid: S.avoid, people: S.people, meals: S.meals, email: S.user.email, name: S.user.name, updatedAt: FB.serverTimestamp()});
 function saveFailed(e) {
   console.error(e);
   S.msg = null;
@@ -78,6 +78,10 @@ async function loadData() {
     S.user.name = S.user.name || d.name || '';
     S.pantry = d.pantry || [];
     S.plans = d.plans || {};
+    S.diets = d.diets || [];
+    S.avoid = d.avoid || [];
+    S.people = d.people || null;
+    S.meals = d.meals || null;
     (await FB.getDocs(FB.collection(userDoc(), 'recipes'))).forEach(r => S.recipes[r.id] = r.data());
     if (d.name !== S.user.name || d.email !== S.user.email) persist();
   } else { // first sign-in: create the account's data, moving over anything saved in this browser by older versions
@@ -301,12 +305,50 @@ async function watchHandoff(h) {
 const ApiClient = {
   detect: file => ClaudeDetector.detect(file),
   // -> {canMake: [...], almost: [...]}, each {id, title, image, minutes, missing: [names]}
-  search: (ingredients, maxMinutes) => postJson('/api/recipes', {ingredients, maxMinutes}),
+  search: (ingredients, maxMinutes, diets, avoid) => postJson('/api/recipes', {ingredients, maxMinutes, diets, avoid}),
   // -> {id, title, image, minutes, servings, sourceUrl, ingredients: [{name, text}], steps: [...]}
   recipe: id => api('/api/recipes/' + encodeURIComponent(id))
 };
 
 /* ---- Views ---- */
+/* ---- Household: how many people you cook for and how many meals a day ---- */
+const MEAL_ROWS = {1: ['dinner'], 2: ['lunch', 'dinner'], 3: ['breakfast', 'lunch', 'dinner']};
+const MEAL_CHOICES = [[1, '1 meal', 'Dinner'], [2, '2 meals', 'Lunch and dinner'], [3, '3 meals', 'Breakfast, lunch and dinner']];
+const times = x => x === 1.5 ? '1½ times' : x === 2 ? 'twice' : Number.isInteger(x) ? `${x} times` : `${Math.floor(x)}½ times`;
+/** How much of a recipe to make for the household, rounded up to the nearest half: 2 for "make twice the recipe". */
+const scaleFor = servings => servings && S.people > servings ? Math.ceil(S.people / servings * 2) / 2 : 1;
+function portionNote(servings) {
+  if (!servings || !S.people) return '';
+  const p = S.people, who = p === 1 ? 'just you' : `${p} people`, x = scaleFor(servings);
+  if (x > 1) return `Serves ${servings}. You cook for ${who}, so make <b>${times(x)}</b> the recipe.`;
+  if (servings === p) return `Serves ${servings}, just right for ${who}.`;
+  return `Serves ${servings}. You cook for ${who}, so you'll have leftovers${servings >= 2 * p ? ', or make half' : ''}.`
+}
+const householdFields = () => `<label>How many people do you cook for?<input type="number" name="people" min="1" max="20" step="1" value="${S.people || 1}" required style="max-width:120px"></label>
+    <fieldset class="meals"><legend>How many meals a day do you want to plan?</legend>${MEAL_CHOICES.map(([n, t, d]) =>
+      `<label class="choice"><input type="radio" name="meals" value="${n}" ${(S.meals || 2) === n ? 'checked' : ''} required><span><b>${t}</b><small>${d}</small></span></label>`).join('')}</fieldset>`;
+
+function keepTime() { // keep the cooking time picked but not searched yet when the page redraws
+  if ($('#maxt')) S.maxTime = $('#maxt').value
+}
+function filtersChanged() {
+  if (S.results) S.msg = 'Filters changed. Search again to update the results.';
+  persist();
+  render()
+}
+// Must match DIETS and ALLERGENS in server/server.js
+const DIET_OPTIONS = [['vegetarian', 'Vegetarian'], ['vegan', 'Vegan'], ['pescatarian', 'Pescatarian'], ['glutenFree', 'Gluten-free'], ['dairyFree', 'Dairy-free']];
+const AVOID_OPTIONS = [['nuts', 'Nuts'], ['eggs', 'Eggs'], ['shellfish', 'Shellfish'], ['soy', 'Soy']];
+// Diets added with "+": [key, label, Spoonacular's name for it]
+const EXTRA_DIETS = [['keto', 'Keto', 'ketogenic'], ['paleo', 'Paleo', 'paleolithic'], ['primal', 'Primal', 'primal'], ['whole30', 'Whole30', 'whole 30'], ['lowFodmap', 'Low FODMAP', 'fodmap friendly']];
+// Meal rows for the plan: the household's meals, plus any other meal already planned this week so nothing is hidden
+const mealRows = () => ['breakfast', 'lunch', 'dinner'].filter(m =>
+  MEAL_ROWS[S.meals || 2].includes(m) || Object.keys(S.planDraft).some(k => k.endsWith('|' + m)));
+const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
+// Custom entries are shown after the standard chips: extra diets by their label, foods to avoid as typed
+const customChips = g => S[g].filter(v => !(g === 'diets' ? DIET_OPTIONS : AVOID_OPTIONS).some(o => o[0] === v))
+  .map(v => [v, g === 'diets' ? EXTRA_DIETS.find(o => o[0] === v)?.[1] || v : cap(v)]);
+
 const V = {
   auth() {
     const a = S.auth, m = a.mode;
@@ -337,6 +379,13 @@ const V = {
     <button class="b" data-a="handoffstop">Close</button></div></div>`
   },
 
+  setup() {
+    return `<div class="card setup"><h2>Welcome${S.user.name ? ', ' + esc(S.user.name.split(' ')[0]) : ''}!</h2>
+  <p class="sub">Two quick questions so recipes and your meal plan fit your household. You can change these later in Settings.</p>
+  <form id="setupform" class="form">${householdFields()}
+    <button class="b pri btn" ${S.busy ? 'disabled' : ''}>Continue</button></form></div>`
+  },
+
   settings() {
     const u = FB.auth.currentUser, pw = hasPassword(), dis = S.busy ? 'disabled' : '';
     const current = `<label>Current password<input type="password" name="password" autocomplete="current-password" required></label>`;
@@ -345,6 +394,8 @@ const V = {
     <label>Name<input type="text" name="name" autocomplete="name" maxlength="80" value="${esc(S.user.name)}" required></label>
     <p class="sub">Email: ${esc(u.email || '')}</p>
     <button class="b pri btn" ${dis}>Save name</button></form></div>
+  <div class="card"><h3>Household</h3><form id="householdform" class="form">${householdFields()}
+    <button class="b pri btn" ${dis}>Save household</button></form></div>
   ${pw ? `<div class="card"><h3>Change email</h3><form id="emailform" class="form">
     <label>New email<input type="email" name="email" autocomplete="email" required></label>${current}
     <p class="sub">We'll email a link to the new address. Your email changes when you click it, and you'll then sign in again with the new email.</p>
@@ -415,7 +466,7 @@ const V = {
     if (S.openId && byId(S.openId)) return V.detail(byId(S.openId));
     const res = S.results;
     const card = r => `<div class="card rc">${r.image ? `<img src="${esc(r.image)}" alt="" loading="lazy">` : ''}<b>${esc(r.title)}</b>
-      <div class="sub" style="margin:4px 0 10px">${r.minutes != null ? r.minutes + ' min · ' : ''}${r.missing.length
+      <div class="sub" style="margin:4px 0 10px">${r.minutes != null ? r.minutes + ' min · ' : ''}${r.servings ? `Serves ${r.servings}${scaleFor(r.servings) > 1 ? ` (make ${scaleFor(r.servings)}×)` : ''} · ` : ''}${r.missing.length
         ? `<span class="low">Missing: ${r.missing.map(esc).join(', ')}</span>` : 'You have everything'}</div>
       <button class="b" data-a="open" data-id="${r.id}" ${S.opening ? 'disabled' : ''}>${S.opening === r.id ? '<span class="spin"></span>Loading…' : 'View recipe'}</button></div>`;
     const section = (title, list, empty) => `<h3 style="margin-top:22px">${title} (${list.length})</h3>${list.length
@@ -423,6 +474,7 @@ const V = {
     return `<h2>Find recipes</h2><p class="sub">Using your confirmed pantry:</p><div class="chips">${S.pantry.length
       ? S.pantry.map(x => `<span class="chip">${esc(x.n)}</span>`).join('')
       : '<span class="sub">No ingredients yet.</span>'}</div>
+  ${V.dietFilters()}
   <div class="row"><select id="maxt" aria-label="Maximum cooking time">${[['', 'Any cooking time'], [15, 'Max 15 min'], [30, 'Max 30 min'], [45, 'Max 45 min'], [60, 'Max 60 min']].map(o => `<option value="${o[0]}" ${String(S.maxTime) === String(o[0]) ? 'selected' : ''}>${o[1]}</option>`).join('')}</select>
   <button class="b pri btn" data-a="search" ${S.loading || !S.pantry.length ? 'disabled' : ''}>${S.loading ? '<span class="spin"></span>Searching…' : 'Search recipes'}</button></div>
   ${!S.pantry.length ? '<div class="empty">Add ingredients first. <button class="b" data-a="go" data-t="scan">Scan groceries</button> <button class="b" data-a="go" data-t="pantry">Edit pantry</button></div>' : ''}
@@ -431,13 +483,33 @@ const V = {
       + '<p class="sub" style="margin-top:14px">Recipes from Spoonacular. Salt, oil, water, flour and similar staples are assumed.</p>' : ''}`
   },
 
+  dietFilters() {
+    const chip = g => ([v, t]) => {
+      const on = S[g].includes(v);
+      return `<button class="chip ${on ? 'on' : ''}" data-a="diet" data-g="${g}" data-v="${esc(v)}" aria-pressed="${on}">${esc(t)}</button>`
+    };
+    const custom = g => customChips(g).map(([v, t]) =>
+      `<button class="chip on" data-a="diet" data-g="${g}" data-v="${esc(v)}" data-tip="Remove" aria-label="Remove ${esc(t)}">${esc(t)} ×</button>`).join('');
+    const add = (g, what) => S.adding === g
+      ? `<form id="dietform" class="diet-add"><input name="v" type="text" required maxlength="40" aria-label="${what}" placeholder="${g === 'diets' ? 'e.g. Keto' : 'e.g. mushrooms'}" ${g === 'diets' ? 'list="extra-diets"' : ''} autocomplete="off">
+        <button class="b pri">Add</button><button type="button" class="b" data-a="dietcancel">Cancel</button></form>`
+      : `<button class="chip add" data-a="dietadd" data-g="${g}" data-tip="${what}" aria-label="${what}">+</button>`;
+    const group = (label, g, opts, what) => `<div class="diet" role="group" aria-label="${label}"><span class="sub">${label}</span>${opts.map(chip(g)).join('')}${custom(g)}${add(g, what)}</div>`;
+    return `<div class="card diets">${group('Diet', 'diets', DIET_OPTIONS, 'Add another diet')}${group('Avoid', 'avoid', AVOID_OPTIONS, 'Add a food to avoid')}
+    <datalist id="extra-diets">${EXTRA_DIETS.map(o => `<option value="${o[1]}">`).join('')}</datalist>
+    ${S.addErr ? `<div class="low" role="alert" style="margin-top:4px">${esc(S.addErr)}</div>` : ''}
+    <p class="sub" style="margin:6px 0 0">Saved to your account. Allergens are checked by ingredient name, so always read the recipe before cooking for someone with an allergy.</p></div>`
+  },
+
   detail(r) {
     const miss = new Set(r.missing || []);
     return `<button class="b" data-a="back">← Back to results</button><div class="card" style="margin-top:12px"><h2>${esc(r.title)}</h2>
-  <p class="sub">Cooking time: ${r.minutes != null ? r.minutes + ' min' : 'not listed'}${r.servings ? ' · Serves ' + r.servings : ''}${r.sourceUrl ? ` · <a href="${esc(r.sourceUrl)}" target="_blank" rel="noopener">Original recipe</a>` : ''}</p>
+  ${r.diet ? `<div class="chips">${[...DIET_OPTIONS.filter(([v]) => r.diet[v]), ...EXTRA_DIETS.filter(o => r.diet.tags?.includes(o[2]))].map(o => `<span class="chip">${o[1]}</span>`).join('')}</div>` : ''}
+  <p class="sub">Cooking time: ${r.minutes != null ? r.minutes + ' min' : 'not listed'}${r.sourceUrl ? ` · <a href="${esc(r.sourceUrl)}" target="_blank" rel="noopener">Original recipe</a>` : ''}</p>
   ${r.image ? `<img class="hero" src="${esc(r.image)}" alt="">` : ''}
+  ${r.servings ? `<div class="bar portion">🍽️ ${portionNote(r.servings)}</div>` : ''}
   <h3>Ingredients</h3><ul>${r.ingredients.map(i => `<li>${esc(i.text)}${miss.has(i.name) ? ' <span class="low">not in your pantry</span>' : ''}</li>`).join('')}</ul>
-  <p class="sub">Compare your amounts with the recipe.</p>
+  <p class="sub">${scaleFor(r.servings) > 1 ? `Amounts are for ${r.servings} serving${r.servings > 1 ? 's' : ''}. Multiply them by ${scaleFor(r.servings)} for your household.` : 'Compare your amounts with the recipe.'}</p>
   <h3>Instructions</h3>${r.steps.length ? `<ol>${r.steps.map(s => `<li>${esc(s)}</li>`).join('')}</ol>` : '<p class="sub">No instructions listed. See the original recipe.</p>'}
   <button class="b pri btn" data-a="addplan" data-id="${r.id}">Add to meal plan</button></div>`
   },
@@ -457,7 +529,7 @@ const V = {
       const n = needs(r, set), rv = n.length > 0;
       if (mv && mv !== k) // while moving a meal, other meals are swap targets
         return `<button class="slot f target ${rv ? 'rv' : ''}" data-a="slot" data-k="${k}" data-drop="${k}"><b>${esc(r.title)}</b><div class="sub" style="margin:4px 0 0">Swap here</div></button>`;
-      return `<div class="slot f ${rv ? 'rv' : ''} ${mv === k ? 'moving' : ''}" draggable="true" data-drag="${k}" data-drop="${k}"><b>${esc(r.title)}</b>${rv ? `<div class="low">Needs: ${n.map(esc).join(', ')}</div>` : ''}
+      return `<div class="slot f ${rv ? 'rv' : ''} ${mv === k ? 'moving' : ''}" draggable="true" data-drag="${k}" data-drop="${k}"><b>${esc(r.title)}</b>${scaleFor(r.servings) > 1 ? `<div class="sub" style="margin:2px 0 0">Make ${scaleFor(r.servings)}×</div>` : ''}${rv ? `<div class="low">Needs: ${n.map(esc).join(', ')}</div>` : ''}
         <div class="row" style="gap:4px;margin-top:4px"><button class="ic" data-a="move" data-k="${k}" data-tip="Move to another day" aria-label="Move to another day">⇄</button><button class="ic tip-end" data-a="clr" data-k="${k}" data-tip="Remove from plan" aria-label="Remove from plan">×</button></div></div>`
     };
     const pk = S.picker, opts = Object.values(S.recipes).sort((a, b) => needs(a, set).length - needs(b, set).length);
@@ -468,7 +540,7 @@ const V = {
   ${mv && byId(S.planDraft[mv]) ? `<div class="bar" role="status">Moving <b>${esc(byId(S.planDraft[mv]).title)}</b>: click an empty slot to move it there, or another meal to swap them. <button class="b" data-a="movecancel" style="margin-left:6px">Cancel</button></div>`
       : '<p class="sub" style="margin:-6px 0 10px">Tip: drag a meal to another day to move it, or onto another meal to swap them.</p>'}
   <div class="wrap"><div class="plan"><div></div>${days.map(d => `<b>${fmt(d, {weekday: 'short'})}</b>`).join('')}
-  <b>Lunch</b>${days.map(d => cell(d, 'lunch')).join('')}<b>Dinner</b>${days.map(d => cell(d, 'dinner')).join('')}</div></div>
+  ${mealRows().map(m => `<b>${cap(m)}</b>${days.map(d => cell(d, m)).join('')}`).join('')}</div></div>
   <p class="sub" style="margin-top:10px">Planning an ingredient across several meals does not reserve or deduct quantities.</p>
   ${pk ? `<div class="card" style="margin-top:14px"><h3>Choose a recipe · ${fmt(pd(pk.split('|')[0]), {weekday: 'short'})} ${pk.split('|')[1]}</h3>
    ${opts.length
@@ -490,6 +562,11 @@ function render() {
     $app.innerHTML = S.phase === 'out' ? V.auth()
       : S.phase === 'error' ? `<div class="bar err" role="alert">${esc(S.bootErr)}</div><button class="b" data-a="reload">Reload</button>`
       : '<div class="empty"><span class="spin"></span>Loading…</div>';
+    return
+  }
+  if (!S.people || !S.meals) { // first sign-in: ask about the household before anything else
+    $nav.innerHTML = '';
+    $app.innerHTML = (S.err ? `<div class="bar err" role="alert">${S.err}</div>` : '') + V.setup();
     return
   }
   $nav.innerHTML = [['scan', 'Scan groceries'], ['pantry', 'My pantry'], ['recipes', 'Find recipes'], ['plan', 'Weekly plan']]
@@ -624,6 +701,18 @@ const A = {
   menu() { // tap on the name: toggle the menu (on a computer, hovering opens it)
     S.menuShut = false;
     $who.querySelector('.menu')?.classList.toggle('open')
+  },
+  async savesetup(f) {
+    const people = Math.round(+f.people), meals = +f.meals;
+    if (!(people >= 1 && people <= 20) || !MEAL_ROWS[meals]) return;
+    const first = !S.people;
+    Object.assign(S, {people, meals, busy: true, err: null});
+    render();
+    await persist();
+    S.busy = false;
+    if (first && !S.err) S.msg = 'All set. Start by scanning your groceries.';
+    else if (!S.err) S.msg = 'Household saved.';
+    render()
   },
   saveprofile(f) {
     settingsTask(async () => {
@@ -771,14 +860,47 @@ const A = {
     S.msg = 'Pantry changes saved.';
     render()
   },
+  diet({g, v}) {
+    keepTime();
+    S[g] = S[g].includes(v) ? S[g].filter(x => x !== v) : [...S[g], v];
+    filtersChanged()
+  },
+  dietadd({g}) {
+    keepTime();
+    Object.assign(S, {adding: g, addErr: null});
+    render();
+    $('#dietform input').focus()
+  },
+  dietcancel() {
+    keepTime();
+    Object.assign(S, {adding: null, addErr: null});
+    render()
+  },
+  dietsave({v}) {
+    const g = S.adding, t = v.trim().toLowerCase().replace(/\s+/g, ' ');
+    keepTime();
+    let key;
+    if (g === 'diets') {
+      const all = [...DIET_OPTIONS, ...EXTRA_DIETS], plain = x => x.toLowerCase().replace(/[^a-z0-9]/g, '');
+      key = all.find(o => o.some(name => plain(name) === plain(t)) || (t.length > 3 && plain(o[2] || o[1]).startsWith(plain(t))))?.[0];
+      if (!key) return Object.assign(S, {addErr: `Recipes can be filtered for these diets: ${[...DIET_OPTIONS, ...EXTRA_DIETS].map(o => o[1]).join(', ')}.`}), render();
+    } else {
+      key = AVOID_OPTIONS.find(([k, label]) => [k, label.toLowerCase(), k.replace(/s$/, '')].includes(t))?.[0] || t;
+      if (!/^[a-z][a-z '-]{1,39}$/.test(key)) return Object.assign(S, {addErr: 'Type a food name using letters only, for example "mushrooms".'}), render();
+    }
+    if (!S[g].includes(key)) S[g] = [...S[g], key];
+    Object.assign(S, {adding: null, addErr: null});
+    filtersChanged()
+  },
   async search() {
     if (S.loading) return;
+    S.adding = null;
     S.maxTime = $('#maxt').value;
     S.loading = true;
     S.err = null;
     render();
     try {
-      S.results = await ApiClient.search(S.pantry.map(x => x.n), +S.maxTime || 0)
+      S.results = await ApiClient.search(S.pantry.map(x => x.n), +S.maxTime || 0, S.diets, S.avoid)
     } catch (e) {
       console.error(e);
       S.err = e.userMsg || 'Search failed. Please try again.'
@@ -934,10 +1056,11 @@ document.addEventListener('drop', e => {
   moveMeal(from, el.dataset.drop)
 });
 document.addEventListener('keydown', e => {
-  if (e.key === 'Escape' && S.moving) A.movecancel()
+  if (e.key === 'Escape' && S.moving) A.movecancel();
+  else if (e.key === 'Escape' && S.adding) A.dietcancel()
 });
 
-const FORMS = {authform: 'authsubmit', profileform: 'saveprofile', emailform: 'changeemail', pwform: 'changepw', deleteform: 'deleteaccount'};
+const FORMS = {setupform: 'savesetup', householdform: 'savesetup', dietform: 'dietsave', authform: 'authsubmit', profileform: 'saveprofile', emailform: 'changeemail', pwform: 'changepw', deleteform: 'deleteaccount'};
 document.addEventListener('submit', e => {
   const action = FORMS[e.target.id];
   if (!action) return;

@@ -202,6 +202,38 @@ async function identifyIngredients(imageBase64, mediaType) {
 const SPOONACULAR = 'https://api.spoonacular.com';
 const SEARCH_SIZE = 60; // recipes Spoonacular ranks per search (costs 0.01 point each)
 const MAX_ALMOST = 12; // near-miss recipes shown in the "missing 1-2 ingredients" section
+const MAX_CHECKED = 16; // near misses whose details are looked up when filtering, so filters still leave enough to show
+
+/* Diet filters. Spoonacular marks each recipe vegetarian, vegan, gluten-free and dairy-free. Allergens
+   have no flag, so they are found by ingredient name; \b keeps "eggplant", "nutmeg" and "coconut" out. */
+const DIETS = {
+  vegetarian: r => r.diet.vegetarian,
+  vegan: r => r.diet.vegan,
+  pescatarian: r => r.diet.vegetarian || r.diet.pescatarian,
+  glutenFree: r => r.diet.glutenFree,
+  dairyFree: r => r.diet.dairyFree,
+  // Extra diets people can add with "+": Spoonacular lists these by name in each recipe's diets
+  keto: r => r.diet.tags.includes('ketogenic'),
+  paleo: r => r.diet.tags.includes('paleolithic'),
+  primal: r => r.diet.tags.includes('primal'),
+  whole30: r => r.diet.tags.includes('whole 30'),
+  lowFodmap: r => r.diet.tags.includes('fodmap friendly')
+};
+const ALLERGENS = {
+  nuts: /\b(nuts?|peanuts?|almonds?|cashews?|walnuts?|pecans?|pistachios?|hazelnuts?|macadamias?|pine nuts?|praline|marzipan|nutella)\b/,
+  eggs: /\b(eggs?|egg (whites?|yolks?)|mayonnaise|mayo|meringue)\b/,
+  shellfish: /\b(shrimps?|prawns?|crabs?|crabmeat|lobsters?|clams?|mussels?|oysters?|scallops?|crawfish|crayfish|squid|calamari|octopus)\b/,
+  soy: /\b(soy|soya|soybeans?|tofu|edamame|tempeh|miso|tamari)\b/
+};
+/** A food to avoid: one of the allergens above, or any ingredient someone typed in, such as "mushroom". */
+function avoidPattern(a) {
+  if (Object.hasOwn(ALLERGENS, a)) return ALLERGENS[a];
+  if (typeof a !== 'string' || !/^[a-z][a-z '-]{1,39}$/.test(a)) return null;
+  const forms = [...new Set([a, a.replace(/s$/, ''), a.replace(/es$/, '')])]; // "olives" -> olive, "tomatoes" -> tomato
+  return new RegExp(`\\b(${forms.join('|')})(e?s)?\\b`);
+}
+const passes = (r, diets, avoid) =>
+  diets.every(d => DIETS[d](r)) && avoid.every(re => !r.ingredients.some(i => re.test(i.name.toLowerCase())));
 const searchCache = new Map(); // sorted ingredient list -> Spoonacular findByIngredients results
 const recipeCache = new Map(); // recipe id -> recipe details in the app's shape
 
@@ -238,7 +270,15 @@ function recipeDetails(info) {
     servings: info.servings ?? null,
     sourceUrl: info.sourceUrl || info.spoonacularSourceUrl || null,
     ingredients: (info.extendedIngredients || []).map(i => ({name: i.name, text: i.original})),
-    steps
+    steps,
+    diet: {
+      vegetarian: !!info.vegetarian,
+      vegan: !!info.vegan,
+      pescatarian: (info.diets || []).includes('pescatarian'),
+      tags: info.diets || [],
+      glutenFree: !!info.glutenFree,
+      dairyFree: !!info.dairyFree
+    }
   };
 }
 
@@ -247,7 +287,7 @@ async function getRecipe(id) {
   return recipeCache.get(id);
 }
 
-async function findRecipes(ingredients, maxMinutes) {
+async function findRecipes(ingredients, maxMinutes, diets = [], avoid = []) {
   const key = [...new Set(ingredients.map(i => i.trim().toLowerCase()).filter(Boolean))].sort().join(',');
   if (!key) throw new UserFacingError('Add ingredients to your pantry first.', 400);
   if (!searchCache.has(key)) // ranking=2: fewest missing ingredients first. ignorePantry: assume water, salt, oil, flour and similar.
@@ -257,12 +297,17 @@ async function findRecipes(ingredients, maxMinutes) {
   let almost = found.filter(r => r.missedIngredientCount >= 1 && r.missedIngredientCount <= 2)
     .sort((a, b) => a.missedIngredientCount - b.missedIngredientCount);
 
-  if (maxMinutes) { // cooking times need recipe details: look up only recipes not already cached
-    const missingIds = [...canMake, ...almost.slice(0, MAX_ALMOST)].map(r => r.id).filter(id => !recipeCache.has(id));
+  const filtering = diets.length || avoid.length;
+  if (maxMinutes || filtering) { // cooking times and diets need recipe details: look up only recipes not already cached
+    almost = almost.slice(0, filtering ? MAX_CHECKED : MAX_ALMOST);
+    const missingIds = [...canMake, ...almost].map(r => r.id).filter(id => !recipeCache.get(id)?.diet?.tags);
     if (missingIds.length)
       for (const info of await spoonacular('/recipes/informationBulk', {ids: missingIds.join(',')}))
         recipeCache.set(info.id, recipeDetails(info));
-    const fits = r => (recipeCache.get(r.id)?.minutes || Infinity) <= maxMinutes;
+    const fits = r => {
+      const d = recipeCache.get(r.id);
+      return !!d && (!maxMinutes || (d.minutes || Infinity) <= maxMinutes) && passes(d, diets, avoid);
+    };
     canMake = canMake.filter(fits);
     almost = almost.filter(fits);
   }
@@ -270,6 +315,7 @@ async function findRecipes(ingredients, maxMinutes) {
   const summary = r => ({
     id: r.id, title: r.title, image: r.image ?? null,
     minutes: recipeCache.get(r.id)?.minutes ?? null,
+    servings: recipeCache.get(r.id)?.servings ?? null,
     missing: r.missedIngredients.map(m => m.name)
   });
   return {canMake: canMake.map(summary), almost: almost.slice(0, MAX_ALMOST).map(summary)};
@@ -379,8 +425,11 @@ async function recipes(req, uid) {
     throw new UserFacingError('Send a list of ingredient names.', 400);
   if (ingredients.length > 200) throw new UserFacingError('Too many ingredients in one search.', 400);
   const maxMinutes = typeof body.maxMinutes === 'number' ? Math.floor(body.maxMinutes) : 0;
+  const list = x => Array.isArray(x) ? [...new Set(x)].slice(0, 20) : [];
+  const diets = list(body.diets).filter(d => typeof d === 'string' && Object.hasOwn(DIETS, d));
+  const avoid = list(body.avoid).map(avoidPattern).filter(Boolean);
   countUse(uid, 'search');
-  return findRecipes(ingredients, maxMinutes);
+  return findRecipes(ingredients, maxMinutes, diets, avoid);
 }
 
 /** Run an /api handler for the signed-in user and send its result as JSON. */
