@@ -1,12 +1,12 @@
-/* Phone page, opened by scanning the QR code on the computer. Take a picture or pick one from your
-   photos, and it's sent to the computer where PantryPrep is open. No sign-in is needed here: the
-   long random id in the address is the permission, and it expires after 15 minutes. */
+/* The phone page, opened from the QR code. Take or pick a photo and it gets sent to the computer.
+   No sign-in needed: the random id in the link works like a password and expires after 15 minutes. */
 
 const esc = t => String(t).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
 const id = location.pathname.split('/').pop();
 const $app = document.getElementById('app');
-const state = {phase: 'checking', err: null, preview: null}; // checking | ready | sending | sent | expired
+const state = {phase: 'checking', err: null, preview: null}; // checking, ready, sending, sent or expired
 
+// Draws the page for the current phase
 function render() {
   const s = state;
   if (s.phase === 'checking') {
@@ -14,7 +14,7 @@ function render() {
     return;
   }
   if (s.phase === 'expired') {
-    $app.innerHTML = `<div class="card"><h2>This link has expired</h2><p class="sub" style="margin:0">On your computer, open Scan groceries and choose Use my phone again to get a new QR code.</p></div>`;
+    $app.innerHTML = `<div class="card"><h2>This link has expired</h2><p class="sub flush">On your computer, open Scan groceries and choose Use my phone again to get a new QR code.</p></div>`;
     return;
   }
   const busy = s.phase === 'sending';
@@ -23,7 +23,7 @@ function render() {
     ? 'It is on your computer now. Continue there, or send a different photo.'
     : 'Take a picture of your groceries, or choose one from your photos. It will appear on your computer.'}</p>
   ${s.err ? `<div class="bar err" role="alert">${esc(s.err)}</div>` : ''}
-  ${s.preview ? `<div class="prev" style="margin-bottom:14px"><img src="${s.preview}" alt="Photo you sent"></div>` : ''}
+  ${s.preview ? `<div class="prev mb-14"><img src="${s.preview}" alt="Photo you sent"></div>` : ''}
   <div class="pick">
     <label class="b pri btn ${busy ? 'off' : ''}">📷 Take a picture<input type="file" accept="image/*" capture="environment" hidden ${busy ? 'disabled' : ''}></label>
     <label class="b btn ${busy ? 'off' : ''}">🖼️ Choose from photos<input type="file" accept="image/*" hidden ${busy ? 'disabled' : ''}></label>
@@ -31,7 +31,7 @@ function render() {
   ${busy ? '<div class="empty"><span class="spin"></span>Sending…</div>' : ''}`;
 }
 
-// Same as the main app: shrink to at most 1568 px and convert to JPEG, so uploads are fast on mobile data
+// Shrink the photo so it uploads fast (same as the main app)
 async function shrinkPhoto(file, maxSide = 1568) {
   const img = await createImageBitmap(file);
   const r = Math.min(1, maxSide / Math.max(img.width, img.height));
@@ -46,6 +46,7 @@ async function shrinkPhoto(file, maxSide = 1568) {
   return canvas.toDataURL('image/jpeg', 0.85);
 }
 
+// Uploads a photo to the computer
 async function send(file) {
   state.phase = 'sending';
   state.err = null;
@@ -76,7 +77,7 @@ async function send(file) {
 
 document.addEventListener('change', e => {
   const file = e.target.files?.[0];
-  e.target.value = ''; // so choosing the same photo again still triggers a change
+  e.target.value = ''; // lets you pick the same photo again
   if (!file) return;
   if (!file.type.startsWith('image/')) {
     state.err = 'That file is not a photo.';
@@ -86,6 +87,7 @@ document.addEventListener('change', e => {
 });
 
 render(); // show "Connecting…" right away
+// Check the link still works
 (async () => {
   try {
     const res = await fetch(`/api/handoff/${encodeURIComponent(id)}/check`, {signal: AbortSignal.timeout(10000)});

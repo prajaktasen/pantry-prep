@@ -1,11 +1,7 @@
-/* Starts PantryPrep with a temporary public https address, so a phone on any network can open the
-   QR code link (local Wi-Fi often blocks phones from reaching a laptop).
-
-       npm run start:phone
-
-   Uses Cloudflare's free quick tunnel (`brew install cloudflared`, no account needed). The address
-   changes every time and stops working when you press Ctrl+C. Open the app on your laptop at
-   http://localhost:8000 as usual; only the QR code uses the tunnel address. */
+/* npm run start:phone
+   Starts the server with a temporary public https link (a free Cloudflare tunnel), so a phone can
+   open the QR code even on Wi-Fi that blocks it. Needs: brew install cloudflared
+   Still open the app at http://localhost:8000; only the QR code uses the tunnel link. */
 
 import {spawn} from 'node:child_process';
 import path from 'node:path';
@@ -48,7 +44,7 @@ const watch = chunk => {
   started = true;
   clearTimeout(timer);
   console.log(`Phone link address: ${url}`);
-  // The tunnel reaches the server on this computer, so the server doesn't need to accept Wi-Fi connections
+  // the tunnel connects locally, so the server can stay private
   const server = spawn(process.execPath, [path.join(here, 'server.js')], {
     stdio: 'inherit',
     env: {...process.env, PUBLIC_URL: url, HOST: '127.0.0.1', PORT}
