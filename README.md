@@ -36,9 +36,6 @@ Live site: https://pantry-prep.onrender.com
    ```bash
    cp .env.example .env
    ```
-   - `ANTHROPIC_API_KEY`: from console.anthropic.com
-   - `SPOONACULAR_API_KEY`: free at spoonacular.com/food-api
-   - `FIREBASE_*`: Firebase console → Project settings → Your apps → Config
 
 ### Firebase setup
 
