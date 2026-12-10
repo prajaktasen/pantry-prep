@@ -365,7 +365,7 @@ button.link {
     transform: rotate(360deg)
   }
 }
-/* Account menu in the header: opens on hover, keyboard focus, or tap */
+/* Account menu (opens on hover or tap) */
 .menu {
   position: relative
 }
@@ -387,7 +387,7 @@ button.link {
   position: absolute;
   right: 0;
   top: 100%;
-  padding-top: 6px; /* invisible bridge so the menu stays open while the pointer moves onto it */
+  padding-top: 6px; /* gap filler so the menu doesn't close on the way down */
   z-index: 10;
   min-width: 170px
 }
@@ -436,7 +436,7 @@ button.b.danger {
   border-color: var(--warn);
   color: var(--acf)
 }
-/* Scan: choosing the device and sending a photo from the phone */
+/* Scan: device choice and QR code */
 .device {
   display: flex;
   gap: 6px
@@ -479,7 +479,7 @@ button.b.danger {
 .qr {
   width: 180px;
   flex: none;
-  background: #fff; /* QR codes need a light background to scan, also in dark mode */
+  background: #fff; /* QR codes need a white background to scan */
   border-radius: 8px;
   line-height: 0
 }
@@ -510,7 +510,7 @@ button.b.danger {
   border-style: solid;
   border-color: var(--ac)
 }
-/* Short labels on hover (and keyboard focus) for icon buttons */
+/* Hover labels for icon buttons */
 [data-tip] {
   position: relative
 }
@@ -610,4 +610,87 @@ fieldset.meals legend {
 }
 .bar.portion {
   margin: 10px 0 4px
+}
+
+/* ---- Small spacing helpers (last, so they override the rules above) ---- */
+.full {
+  width: 100%
+}
+.narrow {
+  max-width: 120px
+}
+.flush {
+  margin: 0
+}
+.mt-4 {
+  margin-top: 4px
+}
+.mt-8 {
+  margin-top: 8px
+}
+.mt-10 {
+  margin-top: 10px
+}
+.mt-12 {
+  margin-top: 12px
+}
+.mt-14 {
+  margin-top: 14px
+}
+.mb-14 {
+  margin-bottom: 14px
+}
+.ml-6 {
+  margin-left: 6px
+}
+.push-right {
+  margin-left: auto
+}
+.row.spread {
+  justify-content: space-between
+}
+.row.top {
+  align-items: flex-start
+}
+.sub.tight {
+  margin: 0 0 10px
+}
+.toolbar {
+  margin-bottom: 12px
+}
+.add-row {
+  margin: 12px 0
+}
+.search-box {
+  width: 100%;
+  margin-bottom: 8px
+}
+.card-meta {
+  margin: 4px 0 10px
+}
+.section-title {
+  margin-top: 22px
+}
+.filter-note {
+  margin: 6px 0 0
+}
+.week-bar {
+  margin: 8px 0 14px
+}
+.plan-tip {
+  margin: -6px 0 10px
+}
+.slot-note {
+  margin: 4px 0 0
+}
+.slot-scale {
+  margin: 2px 0 0
+}
+.slot-actions {
+  gap: 4px;
+  margin-top: 4px
+}
+.prompt-actions {
+  display: inline-flex;
+  margin-left: 8px
 }
