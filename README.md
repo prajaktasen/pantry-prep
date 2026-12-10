@@ -24,7 +24,10 @@ Live site: https://pantry-prep.onrender.com
 
 ## Install
 
-1. Install [Node.js](https://nodejs.org) 22 or later.
+1. Install [Node.js](https://nodejs.org) 22 or later:
+   ```bash
+   brew install node
+   ```
 2. Install the packages:
    ```bash
    npm install
